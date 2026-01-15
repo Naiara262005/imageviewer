@@ -1,0 +1,53 @@
+package software.ulpgc.imageviewer.architecture.control;
+
+import software.ulpgc.imageviewer.architecture.model.FilteredImage;
+import software.ulpgc.imageviewer.architecture.model.Image;
+import software.ulpgc.imageviewer.architecture.view.ImageDisplay;
+import software.ulpgc.imageviewer.architecture.view.ImageDisplay.Paint;
+import software.ulpgc.imageviewer.architecture.filter.Filter;
+
+public class ImagePresenter {
+    private final ImageDisplay display;
+    private Image image;
+
+    public ImagePresenter(ImageDisplay display) {
+        this.display = display;
+
+        this.display.on((ImageDisplay.Shift) offset -> {
+            display.paint(
+                    new Paint(image.bitmap(), offset), // Usa caché interna automáticamente
+                    new Paint(
+                            offset < 0 ? image.next().bitmap() : image.previous().bitmap(),
+                            offset < 0 ? display.width() + offset : offset - display.width())
+            );
+        });
+
+        this.display.on((ImageDisplay.Released) offset -> {
+            if (Math.abs(offset) * 2 > display.width())
+                image = offset < 0 ? image.next() : image.previous();
+            refresh();
+        });
+    }
+
+    public void toggleFilter(Filter filter) {
+        if (image instanceof FilteredImage) {
+            image = ((FilteredImage) image).original();
+        } else {
+            image = new FilteredImage(image, filter);
+        }
+        refresh();
+    }
+
+    private void refresh() {
+        display.paint(new Paint(image.bitmap(), 0));
+    }
+
+    public void show(Image image) {
+        this.image = image;
+        refresh();
+    }
+
+    public Image image() {
+        return image;
+    }
+}
